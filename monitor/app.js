@@ -1,7 +1,7 @@
-import { BANDS } from './features.js?v=0.4.3';
-import { BreathMonitor, DEFAULT_OPTIONS } from './core.js?v=0.4.3';
-import { VERSION } from './version.js?v=0.4.3';
-import { SOUND_THEMES, AlertSound, playCue } from './sounds.js?v=0.4.3';
+import { BANDS } from './features.js?v=0.4.4';
+import { BreathMonitor, DEFAULT_OPTIONS } from './core.js?v=0.4.4';
+import { VERSION } from './version.js?v=0.4.4';
+import { SOUND_THEMES, AlertSound, playCue } from './sounds.js?v=0.4.4';
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -159,7 +159,7 @@ async function start() {
     return;
   }
   ctx = new AudioContext();
-  await ctx.audioWorklet.addModule(new URL('./worklet.js?v=0.4.3', import.meta.url));
+  await ctx.audioWorklet.addModule(new URL('./worklet.js?v=0.4.4', import.meta.url));
   const src = ctx.createMediaStreamSource(stream);
   node = new AudioWorkletNode(ctx, 'band-level', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
   sink = ctx.createGain(); sink.gain.value = 0;
