@@ -1,6 +1,7 @@
 // 警報と注意の音を Web Audio でその場で合成する。音声ファイルは使わない。
 //
 // v0.4.0 から、音を区切らずに鳴らし続け、全体の音量を通知の強さ（0〜1）に合わせてなめらかに上げ下げする。
+// v0.4.1 から、浅い呼吸の注意にも、警報と同じ鳥のさえずりを使う（せせらぎの音は雑音のように聞こえたのでやめた）。
 // ヘッドセットで使うので、通知の音をマイクが拾うことはほとんどなく、音のあいだ判定を止める必要はない。
 // アプリは AlertSound.update() を毎フレーム呼ぶ。
 
@@ -76,7 +77,7 @@ function tone(ctx, freq, dur, gain, delay = 0) {
 export function playCue(ctx, freq) { return tone(ctx, freq, 0.12, 0.15); }
 
 export const SOUND_THEMES = {
-  nature: { name: '鳥のさえずり（警報）とせせらぎ（注意）' },
+  nature: { name: '鳥のさえずり' },
   beep: { name: '電子音（v0.2 までの音）' }
 };
 
@@ -87,9 +88,6 @@ export class AlertSound {
     this.bus = {};          // 警報と注意のそれぞれの音量のつまみ
     this.birds = [];        // 2羽の鳥の高さと左右の位置
     this.nextBird = [0, 0];
-    this.nextDrop = 0;
-    this.stream = null;     // せせらぎの音源
-    this.streamIdleSince = null;
     this.nextBeep = { alarm: 0, shallow: 0 };
   }
 
@@ -105,51 +103,6 @@ export class AlertSound {
     return g;
   }
 
-  _startStream() {
-    const ctx = this.ctx;
-    const dur = 8;
-    const len = Math.round(ctx.sampleRate * dur);
-    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-    const d = buf.getChannelData(0);
-    let b = 0;
-    for (let i = 0; i < len; i++) { b = 0.97 * b + 0.03 * (Math.random() * 2 - 1); d[i] = b * 6 + (Math.random() * 2 - 1) * 0.15; }
-    // 繰り返しのつなぎ目で音が途切れないよう、終わりの 0.5 秒を始まりに重ねて混ぜる
-    const fade = Math.round(ctx.sampleRate * 0.5);
-    for (let i = 0; i < fade; i++) { const w = i / fade; d[i] = d[i] * w + d[len - fade + i] * (1 - w); }
-    const src = ctx.createBufferSource();
-    src.buffer = buf; src.loop = true; src.loopEnd = dur - 0.5;
-    const bp = ctx.createBiquadFilter();
-    bp.type = 'bandpass'; bp.frequency.value = 900; bp.Q.value = 0.6;
-    const wobble = ctx.createOscillator();
-    const wobbleGain = ctx.createGain();
-    wobble.frequency.value = 0.7; wobbleGain.gain.value = 300;
-    wobble.connect(wobbleGain); wobbleGain.connect(bp.frequency);
-    const g = ctx.createGain(); g.gain.value = 1;
-    src.connect(bp); bp.connect(g); g.connect(this._bus('shallow'));
-    src.start(); wobble.start();
-    this.stream = { src, wobble };
-  }
-
-  _stopStream() {
-    if (!this.stream) return;
-    try { this.stream.src.stop(); this.stream.wobble.stop(); } catch (_) { /* すでに止まっている */ }
-    this.stream = null;
-  }
-
-  _drop(t) {
-    const ctx = this.ctx;
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    const f = rand(700, 1600);
-    osc.frequency.setValueAtTime(f, t);
-    osc.frequency.exponentialRampToValueAtTime(f * rand(1.6, 2.2), t + 0.035);
-    g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(rand(0.25, 0.6), t + 0.004);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
-    osc.connect(g); g.connect(this._bus('shallow'));
-    osc.start(t); osc.stop(t + 0.08);
-  }
-
   /**
    * 毎フレーム呼ぶ。levels は { alarm, shallow }（それぞれ 0〜1）、volume は 0〜1。
    */
@@ -157,12 +110,11 @@ export class AlertSound {
     const ctx = this.ctx;
     const now = ctx.currentTime;
     const nature = theme !== 'beep';
-    const la = nature ? levels.alarm : 0;
-    const ls = nature ? levels.shallow : 0;
+    // 警報と浅い呼吸の注意のどちらも鳥のさえずりで知らせる。強いほうの強さを使う。
+    const la = nature ? Math.max(levels.alarm, levels.shallow) : 0;
 
     // 音量のつまみを、通知の強さに合わせてなめらかに動かす（時定数 0.3 秒）
     this._bus('alarm').gain.setTargetAtTime(0.4 * volume * la, now, 0.3);
-    this._bus('shallow').gain.setTargetAtTime(0.25 * volume * ls, now, 0.3);
 
     // 鳥のさえずり：2羽がそれぞれ、フレーズのあいだに少し間を置いて鳴き続ける
     if (la > 0.005) {
@@ -172,16 +124,6 @@ export class AlertSound {
         const len = birdPhrase(ctx, this._bus('alarm'), bird.base, now + 0.02);
         this.nextBird[i] = now + len + rand(0.4, 1.4);
       });
-    }
-
-    // せせらぎ：強さが 0 より大きいあいだは流し続け、0 のまま 3 秒たったら音源を止める
-    if (ls > 0.005) {
-      this.streamIdleSince = null;
-      if (!this.stream) this._startStream();
-      if (now >= this.nextDrop) { this._drop(now + 0.02); this.nextDrop = now + rand(0.12, 0.45); }
-    } else if (this.stream) {
-      if (this.streamIdleSince === null) this.streamIdleSince = now;
-      else if (now - this.streamIdleSince > 3) this._stopStream();
     }
 
     // 電子音：区切った音を、通知の強さに比例した音量で鳴らす
@@ -198,7 +140,6 @@ export class AlertSound {
   }
 
   stopAll() {
-    this._stopStream();
     for (const k of Object.keys(this.bus)) this.bus[k].gain.setTargetAtTime(0, this.ctx.currentTime, 0.1);
   }
 }

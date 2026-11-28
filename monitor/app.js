@@ -1,7 +1,7 @@
-import { BANDS } from './features.js?v=0.4.0';
-import { BreathMonitor, DEFAULT_OPTIONS } from './core.js?v=0.4.0';
-import { VERSION } from './version.js?v=0.4.0';
-import { SOUND_THEMES, AlertSound, playCue } from './sounds.js?v=0.4.0';
+import { BANDS } from './features.js?v=0.4.1';
+import { BreathMonitor, DEFAULT_OPTIONS } from './core.js?v=0.4.1';
+import { VERSION } from './version.js?v=0.4.1';
+import { SOUND_THEMES, AlertSound, playCue } from './sounds.js?v=0.4.1';
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -14,7 +14,7 @@ const els = {
   ratioRow: $('ratioRow'), shallowRatio: $('shallowRatio'), shallowRatioVal: $('shallowRatioVal'), ratioWin: $('ratioWin'),
   targetRow: $('targetRow'), targetBtn: $('targetBtn'), targetClear: $('targetClear'), targetInfo: $('targetInfo'),
   drop: $('drop'), dropVal: $('dropVal'),
-  theme: $('theme'), volume: $('volume'), volumeVal: $('volumeVal'), testAlarm: $('testAlarm'), testShallow: $('testShallow')
+  theme: $('theme'), volume: $('volume'), volumeVal: $('volumeVal'), testAlarm: $('testAlarm')
 };
 // 「呼吸音あり」の割合を求める窓の長さ。2026-11-27 の録音で 15・20・30 秒を比べて決めた。
 const RATIO_WINDOW_SEC = 20;
@@ -27,14 +27,18 @@ els.version.textContent = 'v' + VERSION;
 
 // ---- 設定（ブラウザに保存する） ----
 const SETTINGS_KEY = 'breath-monitor-settings';
+// v0.4.1 で、浅い呼吸の検知を既定で切った。それより前の設定が保存されているときは、1回だけ切った状態に戻す。
+const storedSettings = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
+if ((storedSettings.settingsVersion || 1) < 2) { storedSettings.shallowMode = false; storedSettings.settingsVersion = 2; }
 const settings = Object.assign(
   {
     apneaSec: 10, marginDb: 6, band: 'auto', sound: true, wake: false, deviceId: '',
-    shallowMode: true, shallowMethod: 'target', shallowRatio: 60, targetDropDb: 10, targetStrength: null,
-    theme: 'nature', volume: 60
+    shallowMode: false, shallowMethod: 'target', shallowRatio: 60, targetDropDb: 10, targetStrength: null,
+    theme: 'nature', volume: 60, settingsVersion: 2
   },
-  JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}')
+  storedSettings
 );
+saveSettings();
 function saveSettings() { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); }
 
 els.band.innerHTML = '<option value="auto">自動（呼吸で音量が最もよく上下する周波数帯を選ぶ）</option>' +
@@ -120,7 +124,6 @@ function preview(kind) {
   }, 50);
 }
 els.testAlarm.addEventListener('click', () => preview('alarm'));
-els.testShallow.addEventListener('click', () => preview('shallow'));
 
 // ---- マイクの一覧 ----
 async function listMics() {
@@ -155,7 +158,7 @@ async function start() {
     return;
   }
   ctx = new AudioContext();
-  await ctx.audioWorklet.addModule(new URL('./worklet.js?v=0.4.0', import.meta.url));
+  await ctx.audioWorklet.addModule(new URL('./worklet.js?v=0.4.1', import.meta.url));
   const src = ctx.createMediaStreamSource(stream);
   node = new AudioWorkletNode(ctx, 'band-level', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
   sink = ctx.createGain(); sink.gain.value = 0;
