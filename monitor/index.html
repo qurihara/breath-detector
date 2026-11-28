@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>呼吸モニター</title>
-  <link rel="stylesheet" href="style.css?v=0.4.5" />
+  <link rel="stylesheet" href="style.css?v=0.5.0" />
 </head>
 <body>
   <main class="app">
@@ -24,7 +24,7 @@
     <p class="legend"><span class="sw level"></span>音量　<span class="sw th"></span>呼吸音と判定する閾値　<span class="sw floor"></span>静かなときの音量（推定）　<span class="sw on"></span>呼吸音ありと判定した区間</p>
 
     <section class="stats">
-      <div><div class="v" id="ratio">--</div><div class="k">直近<span id="ratioWin">20</span>秒のうち呼吸音のあった割合</div></div>
+      <div><div class="v" id="ratio">--</div><div class="k" id="ratioLabel">直近<span id="ratioWin">20</span>秒のうち呼吸音のあった割合</div></div>
       <div><div class="v" id="strength">--</div><div class="k">呼吸音の強さ（直近10秒、1〜3 kHz）</div></div>
       <div><div class="v small" id="bandName">--</div><div class="k">判定に使っている周波数帯</div></div>
     </section>
@@ -36,6 +36,8 @@
         <option value="shallow">息止めと浅い呼吸の両方を知らせる</option>
       </select></label>
       <div class="subbox" id="shallowBox">
+        <label>浅い呼吸が続いたとみなす割合（過去3分のうち、その時点の呼吸が浅かった時間がこれを超えたら注意） <input type="range" id="sustain" min="10" max="90" step="5" value="50" /> <output id="sustainVal">50</output>%</label>
+        <p class="note">深い呼吸を1回すると注意はすぐ消え、浅かった時間を数え直します。</p>
         <label>浅い呼吸の判定方法 <select id="method">
           <option value="target">目標の呼吸と比べる（呼吸音の強さ）</option>
           <option value="ratio">呼吸音のあった割合で判定する（v0.2 の方法）</option>
@@ -73,6 +75,6 @@
       <a href="https://github.com/qurihara/breath-detector">GitHub リポジトリ</a> ・ <a href="../">旧版のデモ（breath-detector）</a>
     </footer>
   </main>
-  <script type="module" src="app.js?v=0.4.5"></script>
+  <script type="module" src="app.js?v=0.5.0"></script>
 </body>
 </html>
