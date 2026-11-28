@@ -1,7 +1,7 @@
-import { BANDS } from './features.js?v=0.5.0';
-import { BreathMonitor, DEFAULT_OPTIONS } from './core.js?v=0.5.0';
-import { VERSION } from './version.js?v=0.5.0';
-import { SOUND_THEMES, AlertSound, playCue } from './sounds.js?v=0.5.0';
+import { BANDS } from './features.js?v=0.5.1';
+import { BreathMonitor, DEFAULT_OPTIONS } from './core.js?v=0.5.1';
+import { VERSION } from './version.js?v=0.5.1';
+import { SOUND_THEMES, AlertSound, playCue } from './sounds.js?v=0.5.1';
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -10,7 +10,7 @@ const els = {
   toggle: $('toggle'), mic: $('mic'), apnea: $('apnea'), apneaVal: $('apneaVal'), margin: $('margin'),
   marginVal: $('marginVal'), band: $('band'), sound: $('sound'), wake: $('wake'),
   recBtn: $('recBtn'), recBeep: $('recBeep'), instruction: $('instruction'), error: $('error'),
-  mode: $('mode'), shallowBox: $('shallowBox'), method: $('method'), sustain: $('sustain'), sustainVal: $('sustainVal'), ratioLabel: $('ratioLabel'),
+  mode: $('mode'), shallowBox: $('shallowBox'), method: $('method'), sustain: $('sustain'), sustainVal: $('sustainVal'), sustainMin: $('sustainMin'), sustainMinVal: $('sustainMinVal'), ratioLabel: $('ratioLabel'),
   ratioRow: $('ratioRow'), shallowRatio: $('shallowRatio'), shallowRatioVal: $('shallowRatioVal'), ratioWin: $('ratioWin'),
   targetRow: $('targetRow'), targetBtn: $('targetBtn'), targetClear: $('targetClear'), targetInfo: $('targetInfo'),
   drop: $('drop'), dropVal: $('dropVal'), dropRow: $('dropRow'), fixed: $('fixed'), fixedVal: $('fixedVal'), fixedRow: $('fixedRow'),
@@ -40,7 +40,7 @@ const settings = Object.assign(
   {
     apneaSec: 10, marginDb: 6, band: 'auto', sound: true, wake: false, deviceId: '',
     shallowMode: false, shallowMethod: 'target', shallowRatio: 60, targetDropDb: 12, targetStrength: null,
-    fixedStrengthDb: 8, sustainRatio: 50, theme: 'nature', volume: 60, settingsVersion: 3
+    fixedStrengthDb: 8, sustainRatio: 50, sustainMin: 3, theme: 'nature', volume: 60, settingsVersion: 3
   },
   storedSettings
 );
@@ -60,6 +60,7 @@ els.drop.value = settings.targetDropDb; els.dropVal.textContent = settings.targe
 els.fixed.value = settings.fixedStrengthDb; els.fixedVal.textContent = settings.fixedStrengthDb;
 els.ratioWin.textContent = RATIO_WINDOW_SEC;
 els.sustain.value = settings.sustainRatio; els.sustainVal.textContent = settings.sustainRatio;
+els.sustainMin.value = settings.sustainMin; showSustainMin();
 els.theme.value = settings.theme; els.volume.value = settings.volume; els.volumeVal.textContent = settings.volume;
 updateModeUi();
 showTargetInfo();
@@ -77,6 +78,7 @@ function monitorOptions() {
     targetDropDb: settings.targetDropDb,
     fixedStrengthDb: settings.fixedStrengthDb,
     sustainRatio: settings.sustainRatio / 100,
+    sustainWindowSec: settings.sustainMin * 60,
     targetStrength: settings.targetStrength
   };
 }
@@ -113,6 +115,11 @@ els.mode.addEventListener('change', () => { settings.shallowMode = els.mode.valu
 els.method.addEventListener('change', () => { settings.shallowMethod = els.method.value; updateModeUi(); applyOptions(); });
 els.shallowRatio.addEventListener('input', () => { settings.shallowRatio = Number(els.shallowRatio.value); els.shallowRatioVal.textContent = settings.shallowRatio; applyOptions(); });
 els.drop.addEventListener('input', () => { settings.targetDropDb = Number(els.drop.value); els.dropVal.textContent = settings.targetDropDb; applyOptions(); showTargetInfo(); });
+function showSustainMin() {
+  els.sustainMinVal.textContent = settings.sustainMin;
+  document.querySelectorAll('.sustainMinText').forEach((e) => { e.textContent = settings.sustainMin; });
+}
+els.sustainMin.addEventListener('input', () => { settings.sustainMin = Number(els.sustainMin.value); showSustainMin(); applyOptions(); });
 els.sustain.addEventListener('input', () => { settings.sustainRatio = Number(els.sustain.value); els.sustainVal.textContent = settings.sustainRatio; applyOptions(); });
 els.fixed.addEventListener('input', () => { settings.fixedStrengthDb = Number(els.fixed.value); els.fixedVal.textContent = settings.fixedStrengthDb; applyOptions(); showTargetInfo(); });
 els.sound.addEventListener('change', () => { settings.sound = els.sound.checked; saveSettings(); });
@@ -173,7 +180,7 @@ async function start() {
     return;
   }
   ctx = new AudioContext();
-  await ctx.audioWorklet.addModule(new URL('./worklet.js?v=0.5.0', import.meta.url));
+  await ctx.audioWorklet.addModule(new URL('./worklet.js?v=0.5.1', import.meta.url));
   const src = ctx.createMediaStreamSource(stream);
   node = new AudioWorkletNode(ctx, 'band-level', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
   sink = ctx.createGain(); sink.gain.value = 0;
@@ -316,13 +323,13 @@ function updatePanel(s) {
   const st = s.strength;
   if (s.status === 'shallow') {
     els.statusText.textContent = settings.shallowMethod === 'ratio'
-      ? `浅い呼吸が続いています（過去3分のうち浅かった時間 ${Math.round(s.shallowShare * 100)}%、基準 ${settings.sustainRatio}%）。深く呼吸すると消えます`
-      : `浅い呼吸が続いています（過去3分のうち浅かった時間 ${Math.round(s.shallowShare * 100)}%、基準 ${settings.sustainRatio}%）。深く呼吸すると消えます`;
+      ? `浅い呼吸が続いています（過去${settings.sustainMin}分のうち浅かった時間 ${Math.round(s.shallowShare * 100)}%、基準 ${settings.sustainRatio}%）。深く呼吸すると消えます`
+      : `浅い呼吸が続いています（過去${settings.sustainMin}分のうち浅かった時間 ${Math.round(s.shallowShare * 100)}%、基準 ${settings.sustainRatio}%）。深く呼吸すると消えます`;
   }
-  // 浅い呼吸も知らせるときは、過去3分のうち浅かった時間の割合を出す。そうでないときは、呼吸音のあった割合を出す。
+  // 浅い呼吸も知らせるときは、過去 sustainMin 分のうち浅かった時間の割合を出す。そうでないときは、呼吸音のあった割合を出す。
   if (settings.shallowMode) {
     els.ratio.textContent = `${Math.round(s.shallowShare * 100)}%` + (s.instShallow ? '（いま浅い）' : '');
-    els.ratioLabel.textContent = `過去3分のうち呼吸が浅かった時間（基準 ${settings.sustainRatio}%）`;
+    els.ratioLabel.textContent = `過去${settings.sustainMin}分のうち呼吸が浅かった時間（基準 ${settings.sustainRatio}%）`;
   } else {
     els.ratio.textContent = Math.round(s.activeRatio * 100) + '%';
     els.ratioLabel.textContent = `直近${RATIO_WINDOW_SEC}秒のうち呼吸音のあった割合`;

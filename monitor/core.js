@@ -12,7 +12,7 @@
 //                               何 dB 大きいか）が、登録した目標の強さより targetDropDb 以上小さくなったとき。
 //                               目標を登録していないときは、強さが fixedStrengthDb を下回ったとき。
 
-import { BANDS } from './features.js?v=0.5.0';
+import { BANDS } from './features.js?v=0.5.1';
 
 export const DEFAULT_OPTIONS = {
   apneaSec: 10,        // 呼吸音が途切れてから警報を出すまでの秒数

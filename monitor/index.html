@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>呼吸モニター</title>
-  <link rel="stylesheet" href="style.css?v=0.5.0" />
+  <link rel="stylesheet" href="style.css?v=0.5.1" />
 </head>
 <body>
   <main class="app">
@@ -36,7 +36,8 @@
         <option value="shallow">息止めと浅い呼吸の両方を知らせる</option>
       </select></label>
       <div class="subbox" id="shallowBox">
-        <label>浅い呼吸が続いたとみなす割合（過去3分のうち、その時点の呼吸が浅かった時間がこれを超えたら注意） <input type="range" id="sustain" min="10" max="90" step="5" value="50" /> <output id="sustainVal">50</output>%</label>
+        <label>浅い呼吸の割合を数える時間（過去何分か） <input type="range" id="sustainMin" min="1" max="10" step="0.5" value="3" /> <output id="sustainMinVal">3</output>分</label>
+        <label>浅い呼吸が続いたとみなす割合（過去<span class="sustainMinText">3</span>分のうち、その時点の呼吸が浅かった時間がこれを超えたら注意） <input type="range" id="sustain" min="10" max="90" step="5" value="50" /> <output id="sustainVal">50</output>%</label>
         <p class="note">深い呼吸を1回すると注意はすぐ消え、浅かった時間を数え直します。</p>
         <label>浅い呼吸の判定方法 <select id="method">
           <option value="target">目標の呼吸と比べる（呼吸音の強さ）</option>
@@ -75,6 +76,6 @@
       <a href="https://github.com/qurihara/breath-detector">GitHub リポジトリ</a> ・ <a href="../">旧版のデモ（breath-detector）</a>
     </footer>
   </main>
-  <script type="module" src="app.js?v=0.5.0"></script>
+  <script type="module" src="app.js?v=0.5.1"></script>
 </body>
 </html>
