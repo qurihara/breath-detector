@@ -12,7 +12,7 @@
 //                               何 dB 大きいか）が、登録した目標の強さより targetDropDb 以上小さくなったとき。
 //                               目標を登録していないときは、強さが fixedStrengthDb を下回ったとき。
 
-import { BANDS } from './features.js?v=0.3.0';
+import { BANDS } from './features.js?v=0.4.0';
 
 export const DEFAULT_OPTIONS = {
   apneaSec: 10,        // 呼吸音が途切れてから警報を出すまでの秒数
@@ -83,8 +83,8 @@ export class BreathMonitor {
    * 1 フレーム分の帯域ごとの音量 (dB) を与えて状態を進める。
    * @param {ArrayLike<number>} bandDb BANDS と同じ並びの音量
    * @param {number} dt このフレームの長さ（秒）
-   * @param {boolean} suppress 警報の音を鳴らしている間は true にする。
-   *   イヤホンの音をマイクが拾って呼吸音と取り違えないよう、そのフレームを判定に使わない。
+   * @param {boolean} suppress true のフレームは判定に使わない（呼吸音が途切れた時間にも数えない）。
+   *   v0.3.0 では通知の音を鳴らしている間に使っていたが、ヘッドセットで使うので v0.4.0 からアプリは使っていない。
    */
   push(bandDb, dt, suppress = false) {
     const o = this.options;

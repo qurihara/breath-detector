@@ -1,7 +1,7 @@
-import { BANDS } from './features.js?v=0.3.0';
-import { BreathMonitor, DEFAULT_OPTIONS } from './core.js?v=0.3.0';
-import { VERSION } from './version.js?v=0.3.0';
-import { SOUND_THEMES, playCue } from './sounds.js?v=0.3.0';
+import { BANDS } from './features.js?v=0.4.0';
+import { BreathMonitor, DEFAULT_OPTIONS } from './core.js?v=0.4.0';
+import { VERSION } from './version.js?v=0.4.0';
+import { SOUND_THEMES, AlertSound, playCue } from './sounds.js?v=0.4.0';
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -102,23 +102,25 @@ els.theme.addEventListener('change', () => { settings.theme = els.theme.value; s
 els.volume.addEventListener('input', () => { settings.volume = Number(els.volume.value); els.volumeVal.textContent = settings.volume; saveSettings(); });
 
 // ---- 音を試す ----
-let previewCtx = null;
-function soundCtx() {
-  if (ctx) return ctx;
+// 通知の強さを 2 秒で 0 から 1 に上げ、3 秒保ち、3 秒で 0 に下げる。実際の通知と同じ部品で鳴らす。
+let previewCtx = null, previewTimer = null;
+function preview(kind) {
   if (!previewCtx) previewCtx = new AudioContext();
   previewCtx.resume();
-  return previewCtx;
+  const player = new AlertSound(previewCtx);
+  const t0 = performance.now();
+  clearInterval(previewTimer);
+  previewTimer = setInterval(() => {
+    const t = (performance.now() - t0) / 1000;
+    const lv = t < 2 ? t / 2 : t < 5 ? 1 : Math.max(0, 1 - (t - 5) / 3);
+    const levels = { alarm: 0, shallow: 0 };
+    levels[kind] = lv;
+    player.update(levels, settings.volume / 100, settings.theme);
+    if (t > 9) { player.stopAll(); clearInterval(previewTimer); }
+  }, 50);
 }
-function playKind(kind, level = 1) {
-  const c = soundCtx();
-  const theme = SOUND_THEMES[settings.theme] || SOUND_THEMES.nature;
-  const dur = theme[kind](c, (settings.volume / 100) * level);
-  // イヤホンの音をマイクが拾っても呼吸音と取り違えないよう、鳴っている間と直後は判定に使わない。
-  if (c === ctx) suppressUntil = Math.max(suppressUntil, ctx.currentTime + dur + 0.2);
-  return dur;
-}
-els.testAlarm.addEventListener('click', () => playKind('alarm'));
-els.testShallow.addEventListener('click', () => playKind('shallow'));
+els.testAlarm.addEventListener('click', () => preview('alarm'));
+els.testShallow.addEventListener('click', () => preview('shallow'));
 
 // ---- マイクの一覧 ----
 async function listMics() {
@@ -136,10 +138,9 @@ navigator.mediaDevices?.addEventListener?.('devicechange', listMics);
 
 // ---- 音声の処理 ----
 let ctx = null, stream = null, node = null, sink = null, monitor = null, running = false;
-let suppressUntil = 0;      // この時刻（AudioContext の時刻）までは判定に使わない
 let acked = false, prevStatus = 'warmup', shallowMuteUntil = 0;
 const alertLevel = { alarm: 0, shallow: 0 };
-const nextSoundAt = { alarm: 0, shallow: 0 };
+let alertSound = null;
 let wakeLock = null;
 let targetCapture = null;   // 目標の呼吸の登録中なら { until } が入る
 
@@ -154,7 +155,7 @@ async function start() {
     return;
   }
   ctx = new AudioContext();
-  await ctx.audioWorklet.addModule(new URL('./worklet.js?v=0.3.0', import.meta.url));
+  await ctx.audioWorklet.addModule(new URL('./worklet.js?v=0.4.0', import.meta.url));
   const src = ctx.createMediaStreamSource(stream);
   node = new AudioWorkletNode(ctx, 'band-level', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
   sink = ctx.createGain(); sink.gain.value = 0;
@@ -162,6 +163,7 @@ async function start() {
   if (ctx.state === 'suspended') await ctx.resume();
 
   monitor = new BreathMonitor(monitorOptions());
+  alertSound = new AlertSound(ctx);
   history.length = 0;
   acked = false; prevStatus = 'warmup';
   alertLevel.alarm = 0; alertLevel.shallow = 0;
@@ -184,7 +186,7 @@ function stop() {
   node?.port && (node.port.onmessage = null);
   stream?.getTracks().forEach((t) => t.stop());
   ctx?.close();
-  ctx = null; node = null; stream = null;
+  ctx = null; node = null; stream = null; alertSound = null;
   els.toggle.textContent = '監視を開始';
   els.toggle.classList.remove('running');
   els.panel.className = 'status-panel warmup';
@@ -240,8 +242,8 @@ let nextHistT = 0;
 
 function onFrame(msg) {
   if (!monitor) return;
-  const suppress = msg.time < suppressUntil;
-  const s = monitor.push(msg.bands, msg.dt, suppress);
+  // ヘッドセットで使うので、通知の音が鳴っていても判定を続ける（v0.4.0 から）。
+  const s = monitor.push(msg.bands, msg.dt);
 
   if (recording) recordFrame(msg, s);
   updateTargetCapture(s);
@@ -257,13 +259,13 @@ function onFrame(msg) {
 
   if (s.t >= nextHistT) {
     nextHistT = s.t + 0.1;
-    history.push({ t: s.t, level: s.level, floor: s.floor, th: s.threshold, on: s.breathing, sup: suppress });
+    history.push({ t: s.t, level: s.level, floor: s.floor, th: s.threshold, on: s.breathing });
     while (history.length && history[0].t < s.t - 60) history.shift();
   }
   updatePanel(s);
 }
 
-// 通知の強さを状態に合わせて上げ下げし、強さに比例した音量で音を区切って鳴らす。
+// 通知の強さを状態に合わせて上げ下げし、音量をその強さに比例させる。
 // 状態が終わっても、強さが0に戻るまでは小さくなりながら鳴り続ける（フェードアウト）。
 function updateAlerts(s, dt) {
   const canSound = settings.sound && !recording;
@@ -274,12 +276,7 @@ function updateAlerts(s, dt) {
   for (const k of ['alarm', 'shallow']) {
     alertLevel[k] = Math.min(1, Math.max(0, alertLevel[k] + (want[k] ? dt / ALERT_RISE[k] : -dt / ALERT_FALL[k])));
   }
-  if (!canSound) return;
-  const theme = SOUND_THEMES[settings.theme] || SOUND_THEMES.nature;
-  const k = alertLevel.alarm > 0.03 ? 'alarm' : alertLevel.shallow > 0.03 ? 'shallow' : null;
-  if (!k || ctx.currentTime < nextSoundAt[k] || ctx.currentTime < suppressUntil) return;
-  playKind(k, alertLevel[k]);
-  nextSoundAt[k] = ctx.currentTime + theme[k + 'Every'];
+  alertSound?.update(alertLevel, settings.volume / 100, settings.theme);
 }
 
 const STATUS_TEXT = {
@@ -332,8 +329,6 @@ function draw() {
 
   g2.fillStyle = 'rgba(31, 157, 85, 0.25)';
   for (const p of history) if (p.on) g2.fillRect(X(p.t) - 0.5, 0, w / 600 + 1, h);
-  g2.fillStyle = 'rgba(128, 128, 128, 0.25)';
-  for (const p of history) if (p.sup) g2.fillRect(X(p.t) - 0.5, 0, w / 600 + 1, h);
 
   const line = (key, color, width) => {
     g2.strokeStyle = color; g2.lineWidth = width; g2.beginPath();
@@ -405,8 +400,7 @@ function recordFrame(msg, s) {
   if (step !== recStep) {
     recStep = step;
     if (els.recBeep.checked) {
-      const dur = playCue(ctx, step === 0 ? 660 : 520);
-      suppressUntil = Math.max(suppressUntil, ctx.currentTime + dur + 0.15);
+      playCue(ctx, step === 0 ? 660 : 520);
       recBeeps.push(Number(recT.toFixed(2)));
     }
   }
