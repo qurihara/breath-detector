@@ -1,7 +1,7 @@
-import { BANDS } from './features.js?v=0.4.2';
-import { BreathMonitor, DEFAULT_OPTIONS } from './core.js?v=0.4.2';
-import { VERSION } from './version.js?v=0.4.2';
-import { SOUND_THEMES, AlertSound, playCue } from './sounds.js?v=0.4.2';
+import { BANDS } from './features.js?v=0.4.3';
+import { BreathMonitor, DEFAULT_OPTIONS } from './core.js?v=0.4.3';
+import { VERSION } from './version.js?v=0.4.3';
+import { SOUND_THEMES, AlertSound, playCue } from './sounds.js?v=0.4.3';
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -159,7 +159,7 @@ async function start() {
     return;
   }
   ctx = new AudioContext();
-  await ctx.audioWorklet.addModule(new URL('./worklet.js?v=0.4.2', import.meta.url));
+  await ctx.audioWorklet.addModule(new URL('./worklet.js?v=0.4.3', import.meta.url));
   const src = ctx.createMediaStreamSource(stream);
   node = new AudioWorkletNode(ctx, 'band-level', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
   sink = ctx.createGain(); sink.gain.value = 0;
@@ -284,7 +284,7 @@ function updateAlerts(s, dt) {
 }
 
 const STATUS_TEXT = {
-  warmup: '準備中（静かなときの音量を推定しています）',
+  warmup: '準備中です。普通に呼吸していてください（息を止める必要はありません）',
   ok: '呼吸音を検出しています',
   warn: '呼吸音が途切れています',
   shallow: '呼吸が浅くなっています',
