@@ -12,7 +12,7 @@
 //                               何 dB 大きいか）が、登録した目標の強さより targetDropDb 以上小さくなったとき。
 //                               目標を登録していないときは、強さが fixedStrengthDb を下回ったとき。
 
-import { BANDS } from './features.js?v=0.4.1';
+import { BANDS } from './features.js?v=0.4.2';
 
 export const DEFAULT_OPTIONS = {
   apneaSec: 10,        // 呼吸音が途切れてから警報を出すまでの秒数
@@ -37,7 +37,8 @@ export const DEFAULT_OPTIONS = {
   strengthPercentile: 0.9, // 呼吸音の強さに使う百分位数
   targetStrength: null, // 登録した目標の強さ（周波数帯ごとの dB の配列）。null は未登録
   targetDropDb: 10,    // 目標の強さよりこれだけ小さくなったら「呼吸が浅い」とする
-  fixedStrengthDb: 9   // 目標を登録していないときの、強さの閾値
+  fixedStrengthDb: 9,  // 目標を登録していないときの、強さの閾値
+  strongBreathSec: 0.5 // 1〜3 kHz の音量が閾値をこの秒数以上続けて超えたら「強い呼吸」とし、注意をすぐ消す
 };
 
 const HIST_STEP = 0.1; // 履歴を保存する間隔（秒）
@@ -64,6 +65,9 @@ export class BreathMonitor {
     this.floor = new Float64Array(nb).fill(NaN);
     this.depth = new Float64Array(nb).fill(0);
     this.strength = new Float64Array(nb).fill(NaN); // 周波数帯ごとの呼吸音の強さ (dB)
+    this.shallowOn = false;    // 目標と比べる方法での「呼吸が浅い」の状態
+    this.strongRun = 0;        // 強さの周波数帯の音量が閾値を続けて超えている秒数
+    this.lastStrongT = null;   // 最後に「強い呼吸」があった時刻
     this.nextStatT = 0;
     this.bandIndex = BANDS.findIndex((b) => b.id === 'all');
     this.active = false;       // 閾値を超えている（平滑化後の音量で判定）
@@ -146,6 +150,8 @@ export class BreathMonitor {
     }
     if (this.breathing) this.lastBreathT = this.t;
 
+    this._updateShallow(dt);
+
     const on = this.breathing ? dt : 0;
     this.activeLog.push([dt, on]);
     this._activeSum += on;
@@ -195,14 +201,33 @@ export class BreathMonitor {
     return { value: this.strength[k], target: Number.isFinite(target) ? target : null, threshold, band: BANDS[k] };
   }
 
+  // 目標と比べる方法での「呼吸が浅い」の状態を、出すときと消すときで別の条件で更新する（v0.4.2 から）。
+  //   出すとき：直近 strengthWindowSec 秒の強さが閾値を下回り、かつ直近 strengthWindowSec の 8 割の時間に強い呼吸がない
+  //   消すとき：強さの周波数帯の音量が閾値を strongBreathSec 秒以上続けて超えた（強い呼吸を1回した）
+  // 出すときは浅い呼吸が続いたときだけにして一瞬の誤検出を吸収し、消すときは深い呼吸を1回すればすぐ消す。
+  _updateShallow(dt) {
+    const o = this.options;
+    const s = this.strengthInfo;
+    const k = this.strengthBandIndex;
+    const inst = this.smoothed[k] - this.floor[k];
+    let strongNow = false;
+    if (Number.isFinite(inst) && inst >= s.threshold) {
+      this.strongRun += dt;
+      if (this.strongRun >= o.strongBreathSec) { this.lastStrongT = this.t; strongNow = true; }
+    } else {
+      this.strongRun = 0;
+    }
+    const windowLow = Number.isFinite(s.value) && s.value < s.threshold;
+    const quietLongEnough = this.lastStrongT === null || this.t - this.lastStrongT >= o.strengthWindowSec * 0.8;
+    if (!this.shallowOn && windowLow && quietLongEnough) this.shallowOn = true;
+    else if (this.shallowOn && strongNow) this.shallowOn = false;
+  }
+
   // 浅い呼吸の判定。窓が埋まるまで（開始から ratioWindowSec 秒）は判定しない。
   get isShallow() {
     const o = this.options;
     if (!o.shallowMode || this._logDur < o.ratioWindowSec * 0.95) return false;
-    if (o.shallowMethod === 'target') {
-      const s = this.strengthInfo;
-      return Number.isFinite(s.value) && s.value < s.threshold;
-    }
+    if (o.shallowMethod === 'target') return this.shallowOn;
     return this.activeRatio < o.shallowRatio;
   }
 

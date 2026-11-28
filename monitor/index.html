@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>呼吸モニター</title>
-  <link rel="stylesheet" href="style.css?v=0.4.1" />
+  <link rel="stylesheet" href="style.css?v=0.4.2" />
 </head>
 <body>
   <main class="app">
@@ -55,7 +55,7 @@
       <label class="check"><input type="checkbox" id="sound" checked /> 警報と注意の音を鳴らす</label>
       <label>音の種類 <select id="theme"></select> <button id="testAlarm">音を試す</button></label>
       <label>音量 <input type="range" id="volume" min="5" max="100" step="5" value="60" /> <output id="volumeVal">60</output>%</label>
-      <p class="note">警報と注意（どちらも同じ音）は、その状態が続くあいだ少しずつ大きくなり（警報は8秒、注意は15秒で最大）、呼吸が戻ると少しずつ小さくなって止まります。ヘッドセットで使う前提なので、音が鳴っていても呼吸の判定を続けます。</p>
+      <p class="note">警報と注意（どちらも同じ音）は、その状態が続くあいだ少しずつ大きくなり（警報は8秒、注意は15秒で最大）、呼吸が戻ると約1秒で小さくなって止まります。ヘッドセットで使う前提なので、音が鳴っていても呼吸の判定を続けます。</p>
       <label class="check"><input type="checkbox" id="wake" /> 画面を消さない</label>
     </section>
 
@@ -72,6 +72,6 @@
       <a href="https://github.com/qurihara/breath-detector">GitHub リポジトリ</a> ・ <a href="../">旧版のデモ（breath-detector）</a>
     </footer>
   </main>
-  <script type="module" src="app.js?v=0.4.1"></script>
+  <script type="module" src="app.js?v=0.4.2"></script>
 </body>
 </html>

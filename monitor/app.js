@@ -1,7 +1,7 @@
-import { BANDS } from './features.js?v=0.4.1';
-import { BreathMonitor, DEFAULT_OPTIONS } from './core.js?v=0.4.1';
-import { VERSION } from './version.js?v=0.4.1';
-import { SOUND_THEMES, AlertSound, playCue } from './sounds.js?v=0.4.1';
+import { BANDS } from './features.js?v=0.4.2';
+import { BreathMonitor, DEFAULT_OPTIONS } from './core.js?v=0.4.2';
+import { VERSION } from './version.js?v=0.4.2';
+import { SOUND_THEMES, AlertSound, playCue } from './sounds.js?v=0.4.2';
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -21,7 +21,8 @@ const RATIO_WINDOW_SEC = 20;
 // 通知の強さ（0〜1）が最大になるまでの秒数と、0に戻るまでの秒数。
 // 状態が続くあいだ少しずつ強さを上げるので、一瞬の誤検出では小さな音しか鳴らない。
 const ALERT_RISE = { alarm: 8, shallow: 15 };
-const ALERT_FALL = { alarm: 4, shallow: 6 };
+// v0.4.2 で、呼吸が戻ったらすぐ静かになるよう、0に戻るまでの秒数を約1秒に縮めた。
+const ALERT_FALL = { alarm: 1, shallow: 1 };
 const TARGET_SEC = 20; // 目標の呼吸を登録するときに呼吸してもらう秒数
 els.version.textContent = 'v' + VERSION;
 
@@ -158,7 +159,7 @@ async function start() {
     return;
   }
   ctx = new AudioContext();
-  await ctx.audioWorklet.addModule(new URL('./worklet.js?v=0.4.1', import.meta.url));
+  await ctx.audioWorklet.addModule(new URL('./worklet.js?v=0.4.2', import.meta.url));
   const src = ctx.createMediaStreamSource(stream);
   node = new AudioWorkletNode(ctx, 'band-level', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
   sink = ctx.createGain(); sink.gain.value = 0;
