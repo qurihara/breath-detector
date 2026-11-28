@@ -12,7 +12,7 @@
 //                               何 dB 大きいか）が、登録した目標の強さより targetDropDb 以上小さくなったとき。
 //                               目標を登録していないときは、強さが fixedStrengthDb を下回ったとき。
 
-import { BANDS } from './features.js?v=0.4.4';
+import { BANDS } from './features.js?v=0.4.5';
 
 export const DEFAULT_OPTIONS = {
   apneaSec: 10,        // 呼吸音が途切れてから警報を出すまでの秒数
@@ -36,8 +36,8 @@ export const DEFAULT_OPTIONS = {
   strengthWindowSec: 10, // 呼吸音の強さを求める窓の長さ
   strengthPercentile: 0.9, // 呼吸音の強さに使う百分位数
   targetStrength: null, // 登録した目標の強さ（周波数帯ごとの dB の配列）。null は未登録
-  targetDropDb: 10,    // 目標の強さよりこれだけ小さくなったら「呼吸が浅い」とする
-  fixedStrengthDb: 9,  // 目標を登録していないときの、強さの閾値
+  targetDropDb: 12,    // 目標の強さよりこれだけ小さくなったら「呼吸が浅い」とする（v0.4.5 で 10 から緩めた）
+  fixedStrengthDb: 8,  // 目標を登録していないときの、強さの閾値（v0.4.5 で 9 から緩めた）
   strongBreathSec: 0.5 // 1〜3 kHz の音量が閾値をこの秒数以上続けて超えたら「強い呼吸」とし、注意をすぐ消す
 };
 

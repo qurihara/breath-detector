@@ -1,7 +1,7 @@
-import { BANDS } from './features.js?v=0.4.4';
-import { BreathMonitor, DEFAULT_OPTIONS } from './core.js?v=0.4.4';
-import { VERSION } from './version.js?v=0.4.4';
-import { SOUND_THEMES, AlertSound, playCue } from './sounds.js?v=0.4.4';
+import { BANDS } from './features.js?v=0.4.5';
+import { BreathMonitor, DEFAULT_OPTIONS } from './core.js?v=0.4.5';
+import { VERSION } from './version.js?v=0.4.5';
+import { SOUND_THEMES, AlertSound, playCue } from './sounds.js?v=0.4.5';
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -13,7 +13,7 @@ const els = {
   mode: $('mode'), shallowBox: $('shallowBox'), method: $('method'),
   ratioRow: $('ratioRow'), shallowRatio: $('shallowRatio'), shallowRatioVal: $('shallowRatioVal'), ratioWin: $('ratioWin'),
   targetRow: $('targetRow'), targetBtn: $('targetBtn'), targetClear: $('targetClear'), targetInfo: $('targetInfo'),
-  drop: $('drop'), dropVal: $('dropVal'),
+  drop: $('drop'), dropVal: $('dropVal'), dropRow: $('dropRow'), fixed: $('fixed'), fixedVal: $('fixedVal'), fixedRow: $('fixedRow'),
   theme: $('theme'), volume: $('volume'), volumeVal: $('volumeVal'), testAlarm: $('testAlarm')
 };
 // 「呼吸音あり」の割合を求める窓の長さ。2026-11-27 の録音で 15・20・30 秒を比べて決めた。
@@ -31,11 +31,16 @@ const SETTINGS_KEY = 'breath-monitor-settings';
 // v0.4.1 で、浅い呼吸の検知を既定で切った。それより前の設定が保存されているときは、1回だけ切った状態に戻す。
 const storedSettings = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
 if ((storedSettings.settingsVersion || 1) < 2) { storedSettings.shallowMode = false; storedSettings.settingsVersion = 2; }
+// v0.4.5 で、浅い呼吸の判定を緩めた。保存されている値が元の既定値のままなら、1回だけ新しい既定値に置き換える。
+if (storedSettings.settingsVersion < 3) {
+  if (storedSettings.targetDropDb === 10) storedSettings.targetDropDb = 12;
+  storedSettings.settingsVersion = 3;
+}
 const settings = Object.assign(
   {
     apneaSec: 10, marginDb: 6, band: 'auto', sound: true, wake: false, deviceId: '',
-    shallowMode: false, shallowMethod: 'target', shallowRatio: 60, targetDropDb: 10, targetStrength: null,
-    theme: 'nature', volume: 60, settingsVersion: 2
+    shallowMode: false, shallowMethod: 'target', shallowRatio: 60, targetDropDb: 12, targetStrength: null,
+    fixedStrengthDb: 8, theme: 'nature', volume: 60, settingsVersion: 3
   },
   storedSettings
 );
@@ -52,6 +57,7 @@ els.mode.value = settings.shallowMode ? 'shallow' : 'apnea';
 els.method.value = settings.shallowMethod;
 els.shallowRatio.value = settings.shallowRatio; els.shallowRatioVal.textContent = settings.shallowRatio;
 els.drop.value = settings.targetDropDb; els.dropVal.textContent = settings.targetDropDb;
+els.fixed.value = settings.fixedStrengthDb; els.fixedVal.textContent = settings.fixedStrengthDb;
 els.ratioWin.textContent = RATIO_WINDOW_SEC;
 els.theme.value = settings.theme; els.volume.value = settings.volume; els.volumeVal.textContent = settings.volume;
 updateModeUi();
@@ -68,6 +74,7 @@ function monitorOptions() {
     shallowRatio: settings.shallowRatio / 100,
     ratioWindowSec: RATIO_WINDOW_SEC,
     targetDropDb: settings.targetDropDb,
+    fixedStrengthDb: settings.fixedStrengthDb,
     targetStrength: settings.targetStrength
   };
 }
@@ -90,8 +97,11 @@ function showTargetInfo(extra) {
   const tg = settings.targetStrength ? settings.targetStrength[k] : null;
   els.targetInfo.innerHTML = Number.isFinite(tg)
     ? `登録した目標の呼吸音の強さは <b>${tg.toFixed(1)} dB</b>（${strengthBandName()}）です。強さが <b>${(tg - settings.targetDropDb).toFixed(1)} dB</b> を下回ったら注意を出します。マイクの位置を変えたら登録し直してください。`
-    : `目標はまだ登録していません。登録するまでは、強さが ${DEFAULT_OPTIONS.fixedStrengthDb} dB を下回ったら注意を出します。`;
+    : `目標はまだ登録していません。登録するまでは、強さが <b>${settings.fixedStrengthDb} dB</b> を下回ったら注意を出します。`;
   els.targetClear.hidden = !Number.isFinite(tg);
+  // 目標を登録しているときは「目標から何 dB」、登録していないときは「固定の閾値」のスライダーを出す
+  els.dropRow.hidden = !Number.isFinite(tg);
+  els.fixedRow.hidden = Number.isFinite(tg);
 }
 
 els.apnea.addEventListener('input', () => { settings.apneaSec = Number(els.apnea.value); els.apneaVal.textContent = settings.apneaSec; applyOptions(); });
@@ -101,6 +111,7 @@ els.mode.addEventListener('change', () => { settings.shallowMode = els.mode.valu
 els.method.addEventListener('change', () => { settings.shallowMethod = els.method.value; updateModeUi(); applyOptions(); });
 els.shallowRatio.addEventListener('input', () => { settings.shallowRatio = Number(els.shallowRatio.value); els.shallowRatioVal.textContent = settings.shallowRatio; applyOptions(); });
 els.drop.addEventListener('input', () => { settings.targetDropDb = Number(els.drop.value); els.dropVal.textContent = settings.targetDropDb; applyOptions(); showTargetInfo(); });
+els.fixed.addEventListener('input', () => { settings.fixedStrengthDb = Number(els.fixed.value); els.fixedVal.textContent = settings.fixedStrengthDb; applyOptions(); showTargetInfo(); });
 els.sound.addEventListener('change', () => { settings.sound = els.sound.checked; saveSettings(); });
 els.wake.addEventListener('change', () => { settings.wake = els.wake.checked; saveSettings(); updateWakeLock(); });
 els.theme.addEventListener('change', () => { settings.theme = els.theme.value; saveSettings(); });
@@ -159,7 +170,7 @@ async function start() {
     return;
   }
   ctx = new AudioContext();
-  await ctx.audioWorklet.addModule(new URL('./worklet.js?v=0.4.4', import.meta.url));
+  await ctx.audioWorklet.addModule(new URL('./worklet.js?v=0.4.5', import.meta.url));
   const src = ctx.createMediaStreamSource(stream);
   node = new AudioWorkletNode(ctx, 'band-level', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
   sink = ctx.createGain(); sink.gain.value = 0;
@@ -306,7 +317,7 @@ function updatePanel(s) {
       : `呼吸が浅くなっています（呼吸音の強さ ${st.value.toFixed(1)} dB、目安は ${st.threshold.toFixed(1)} dB 以上）`;
   }
   els.ratio.textContent = Math.round(s.activeRatio * 100) + '%';
-  els.strength.textContent = Number.isFinite(st.value) ? `${st.value.toFixed(1)} dB` : '--';
+  els.strength.textContent = Number.isFinite(st.value) ? `${st.value.toFixed(1)} dB（閾値 ${st.threshold.toFixed(1)}）` : '--';
   els.bandName.textContent = s.band.name + (settings.band === 'auto' ? '（自動）' : '');
   document.title = s.status === 'alarm' ? '【警報】呼吸モニター' : s.status === 'shallow' ? '【注意】呼吸モニター' : '呼吸モニター';
 }

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>呼吸モニター</title>
-  <link rel="stylesheet" href="style.css?v=0.4.4" />
+  <link rel="stylesheet" href="style.css?v=0.4.5" />
 </head>
 <body>
   <main class="app">
@@ -43,7 +43,9 @@
         <div id="targetRow" class="subrows">
           <div class="row-buttons"><button id="targetBtn">目標の呼吸を登録する（20秒）</button> <button id="targetClear" hidden>登録を消す</button></div>
           <p class="note" id="targetInfo"></p>
-          <label>目標から何 dB 弱くなったら注意するか <input type="range" id="drop" min="4" max="20" step="1" value="10" /> <output id="dropVal">10</output> dB</label>
+          <label id="dropRow">目標から何 dB 弱くなったら注意するか（大きいほど緩い） <input type="range" id="drop" min="4" max="24" step="1" value="12" /> <output id="dropVal">12</output> dB</label>
+          <label id="fixedRow">呼吸音の強さがこれを下回ったら注意（小さいほど緩い） <input type="range" id="fixed" min="2" max="20" step="1" value="8" /> <output id="fixedVal">8</output> dB</label>
+          <p class="note">判定が厳しすぎるときは、このスライダーで緩めてください。上の「呼吸音の強さ」の欄に、いまの強さと閾値が並んで出ます。目標は、深呼吸ではなく、これくらいなら十分という呼吸で登録すると合わせやすくなります。</p>
         </div>
         <label id="ratioRow">浅い呼吸とする割合（直近<span id="ratioWin">20</span>秒のうち呼吸音のあった割合がこれを下回ったら注意） <input type="range" id="shallowRatio" min="10" max="90" step="5" value="60" /> <output id="shallowRatioVal">60</output>%</label>
       </div>
@@ -71,6 +73,6 @@
       <a href="https://github.com/qurihara/breath-detector">GitHub リポジトリ</a> ・ <a href="../">旧版のデモ（breath-detector）</a>
     </footer>
   </main>
-  <script type="module" src="app.js?v=0.4.4"></script>
+  <script type="module" src="app.js?v=0.4.5"></script>
 </body>
 </html>
